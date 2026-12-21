@@ -3,7 +3,9 @@ SQLITE_VERSION = version-3.50.1
 SQLITE_TARBALL_URL = https://www.sqlite.org/src/tarball/sqlite.tar.gz?r=${SQLITE_VERSION}
 
 EXTENSION_FUNCTIONS = extension-functions.c
-EXTENSION_FUNCTIONS_URL = https://www.sqlite.org/contrib/download/extension-functions.c?get=25
+# Originally downloaded from https://www.sqlite.org/contrib/download/extension-functions.c?get=25 (public domain),
+# which now serves a browser verification page instead, so the file is kept in the repository.
+EXTENSION_FUNCTIONS_SOURCE = vendor/extension-functions.c
 EXTENSION_FUNCTIONS_SHA3 = ee39ddf5eaa21e1d0ebcbceeab42822dd0c4f82d8039ce173fd4814807faabfa
 
 # source files
@@ -130,9 +132,9 @@ spotless:
 clean-cache:
 	rm -rf cache
 
-cache/$(EXTENSION_FUNCTIONS):
+cache/$(EXTENSION_FUNCTIONS): $(EXTENSION_FUNCTIONS_SOURCE)
 	mkdir -p cache
-	curl -LsSf '$(EXTENSION_FUNCTIONS_URL)' -o $@
+	cp '$(EXTENSION_FUNCTIONS_SOURCE)' $@
 
 ## deps
 .PHONY: clean-deps

@@ -3,7 +3,9 @@ SQLITE_VERSION = version-3.50.1
 SQLITE_TARBALL_URL = https://www.sqlite.org/src/tarball/sqlite.tar.gz?r=${SQLITE_VERSION}
 
 EXTENSION_FUNCTIONS = extension-functions.c
-EXTENSION_FUNCTIONS_URL = https://www.sqlite.org/contrib/download/extension-functions.c?get=25
+# Originally downloaded from https://www.sqlite.org/contrib/download/extension-functions.c?get=25 (public domain),
+# which now serves a browser verification page instead, so the file is kept in the repository.
+EXTENSION_FUNCTIONS_SOURCE = vendor/extension-functions.c
 EXTENSION_FUNCTIONS_SHA3 = ee39ddf5eaa21e1d0ebcbceeab42822dd0c4f82d8039ce173fd4814807faabfa
 
 # source files
@@ -16,6 +18,7 @@ CFILES = \
 	libhook.c \
 	libprogress.c \
 	libvfs.c \
+	decimal.c \
 	$(CFILES_EXTRA)
 
 JSFILES = \
@@ -130,9 +133,9 @@ spotless:
 clean-cache:
 	rm -rf cache
 
-cache/$(EXTENSION_FUNCTIONS):
+cache/$(EXTENSION_FUNCTIONS): $(EXTENSION_FUNCTIONS_SOURCE)
 	mkdir -p cache
-	curl -LsSf '$(EXTENSION_FUNCTIONS_URL)' -o $@
+	cp '$(EXTENSION_FUNCTIONS_SOURCE)' $@
 
 ## deps
 .PHONY: clean-deps
@@ -140,13 +143,17 @@ clean-deps:
 	rm -rf deps
 
 .PHONY: deps
-deps: deps/$(SQLITE_VERSION)/sqlite3.h deps/$(SQLITE_VERSION)/sqlite3.c deps/$(EXTENSION_FUNCTIONS)
+deps: deps/$(SQLITE_VERSION)/sqlite3.h deps/$(SQLITE_VERSION)/sqlite3.c deps/$(SQLITE_VERSION)/decimal.c deps/$(EXTENSION_FUNCTIONS)
 
 deps/$(SQLITE_VERSION)/sqlite3.h deps/$(SQLITE_VERSION)/sqlite3.c:
 	mkdir -p cache/$(SQLITE_VERSION)
 	curl -LsS $(SQLITE_TARBALL_URL) | tar -xzf - -C cache/$(SQLITE_VERSION)/ --strip-components=1
 	mkdir -p deps/$(SQLITE_VERSION)
 	(cd deps/$(SQLITE_VERSION); ../../cache/$(SQLITE_VERSION)/configure --enable-all && make sqlite3.c)
+
+# The decimal extension (exact decimal arithmetic) ships with the SQLite sources but not in the amalgamation.
+deps/$(SQLITE_VERSION)/decimal.c: deps/$(SQLITE_VERSION)/sqlite3.c
+	cp cache/$(SQLITE_VERSION)/ext/misc/decimal.c cache/$(SQLITE_VERSION)/src/sqlite3ext.h deps/$(SQLITE_VERSION)/
 
 deps/$(EXTENSION_FUNCTIONS): cache/$(EXTENSION_FUNCTIONS)
 	mkdir -p deps
@@ -159,6 +166,9 @@ deps/$(EXTENSION_FUNCTIONS): cache/$(EXTENSION_FUNCTIONS)
 .PHONY: clean-tmp
 clean-tmp:
 	rm -rf tmp
+
+# Linked statically, so the extension calls the SQLite API directly instead of through sqlite3_api_routines.
+tmp/obj/debug/decimal.o tmp/obj/dist/decimal.o: WASQLITE_DEFINES += -DSQLITE_CORE
 
 tmp/obj/debug/%.o: %.c
 	mkdir -p tmp/obj/debug

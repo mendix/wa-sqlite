@@ -18,6 +18,7 @@ CFILES = \
 	libhook.c \
 	libprogress.c \
 	libvfs.c \
+	decimal.c \
 	$(CFILES_EXTRA)
 
 JSFILES = \
@@ -142,13 +143,17 @@ clean-deps:
 	rm -rf deps
 
 .PHONY: deps
-deps: deps/$(SQLITE_VERSION)/sqlite3.h deps/$(SQLITE_VERSION)/sqlite3.c deps/$(EXTENSION_FUNCTIONS)
+deps: deps/$(SQLITE_VERSION)/sqlite3.h deps/$(SQLITE_VERSION)/sqlite3.c deps/$(SQLITE_VERSION)/decimal.c deps/$(EXTENSION_FUNCTIONS)
 
 deps/$(SQLITE_VERSION)/sqlite3.h deps/$(SQLITE_VERSION)/sqlite3.c:
 	mkdir -p cache/$(SQLITE_VERSION)
 	curl -LsS $(SQLITE_TARBALL_URL) | tar -xzf - -C cache/$(SQLITE_VERSION)/ --strip-components=1
 	mkdir -p deps/$(SQLITE_VERSION)
 	(cd deps/$(SQLITE_VERSION); ../../cache/$(SQLITE_VERSION)/configure --enable-all && make sqlite3.c)
+
+# The decimal extension (exact decimal arithmetic) ships with the SQLite sources but not in the amalgamation.
+deps/$(SQLITE_VERSION)/decimal.c: deps/$(SQLITE_VERSION)/sqlite3.c
+	cp cache/$(SQLITE_VERSION)/ext/misc/decimal.c cache/$(SQLITE_VERSION)/src/sqlite3ext.h deps/$(SQLITE_VERSION)/
 
 deps/$(EXTENSION_FUNCTIONS): cache/$(EXTENSION_FUNCTIONS)
 	mkdir -p deps
@@ -161,6 +166,9 @@ deps/$(EXTENSION_FUNCTIONS): cache/$(EXTENSION_FUNCTIONS)
 .PHONY: clean-tmp
 clean-tmp:
 	rm -rf tmp
+
+# Linked statically, so the extension calls the SQLite API directly instead of through sqlite3_api_routines.
+tmp/obj/debug/decimal.o tmp/obj/dist/decimal.o: WASQLITE_DEFINES += -DSQLITE_CORE
 
 tmp/obj/debug/%.o: %.c
 	mkdir -p tmp/obj/debug
